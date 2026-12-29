@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MitiGrow</string>
+    <string name="tagline">Beyond planting — grow every tree</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_grove">Grove</string>
+    <string name="nav_market">Market</string>
+    <string name="nav_community">Community</string>
+    <string name="nav_studio">AI Studio</string>
+    <string name="plant_new_tree">Plant &amp; Name Tree</string>
+    <string name="log_eco_habit">Log Eco Habit</string>
+    <string name="daily_reminder_title">Time to care for your MitiGrow grove</string>
+    <string name="daily_reminder_body">Check on your trees or log a waste-sorting habit to keep your eco-streak alive.</string>
+    <string name="reminder_channel_name">Daily Eco-Habit Reminders</string>
+    <string name="reminder_channel_desc">Gentle daily reminders to water your trees and protect your eco-streak.</string>
+</resources>

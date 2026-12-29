@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-mitigrow-fd9b2f6c-4a20-423d-b21b-5c4c7dae19b2</string>
+    <string name="recaptcha_site_key" translatable="false">6LdBAFQuAAAAAPm0eK1cJICy1JQGlGOy5efpPWk5</string>
+</resources>

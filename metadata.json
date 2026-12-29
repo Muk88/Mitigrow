@@ -1,0 +1,6 @@
+{
+  "name": "MitiGrow",
+  "description": "Grow trees beyond planting with eco-habit streaks, growth journals, leaderboards, redeemable Eco-Coins, a seedling nursery & green marketplace, community clean-ups, and Gemini Eco Coach & botanical studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,287 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.accountType is string && data.accountType in ['GROWER', 'NURSERY'] &&
+        (!('nurseryName' in data) || (data.nurseryName is string && data.nurseryName.size() <= 80)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 80)) &&
+        data.ecoPoints is int && data.ecoPoints >= 0 && data.ecoPoints <= 10000000 &&
+        data.ecoCoins is int && data.ecoCoins >= 0 && data.ecoCoins <= 10000000 &&
+        data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000 &&
+        data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000 &&
+        data.treesPlantedCount is int && data.treesPlantedCount >= 0 && data.treesPlantedCount <= 100000 &&
+        data.wasteActionsCount is int && data.wasteActionsCount >= 0 && data.wasteActionsCount <= 100000 &&
+        data.lastActivityDate is string && data.lastActivityDate.size() <= 20 &&
+        data.badges is list && data.badges.size() <= 20 &&
+        (data.badges.size() == 0 || data.badges[0] is string) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlantedTree(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.species is string && data.species.size() >= 1 && data.species.size() <= 80 &&
+        data.locationName is string && data.locationName.size() <= 80 &&
+        data.stage is string && data.stage in ['SEEDLING', 'SAPLING', 'YOUNG_TREE', 'MATURE'] &&
+        data.heightCm is int && data.heightCm >= 1 && data.heightCm <= 5000 &&
+        data.healthStatus is string && data.healthStatus in ['THRIVING', 'NEEDS_WATER', 'NEEDS_CARE'] &&
+        data.careCount is int && data.careCount >= 0 && data.careCount <= 100000 &&
+        data.lastWateredDate is string && data.lastWateredDate.size() <= 20 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGrowthLog(data, expectedTreeId) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+        data.treeId is string && data.treeId == expectedTreeId && isValidId(data.treeId) &&
+        data.actionType is string && data.actionType in ['WATERING', 'MEASUREMENT', 'MULCHING', 'HEALTH_CHECK', 'MILESTONE'] &&
+        data.heightCm is int && data.heightCm >= 0 && data.heightCm <= 5000 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.pointsEarned is int && data.pointsEarned >= 0 && data.pointsEarned <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidEcoActivity(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+        data.category is string && data.category in ['TREE_CARE', 'WASTE_SORTING', 'COMPOSTING', 'RECYCLING', 'CLEANUP', 'PLANTING'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.pointsEarned is int && data.pointsEarned >= 1 && data.pointsEarned <= 500 &&
+        data.activityDate is string && data.activityDate.size() >= 1 && data.activityDate.size() <= 20 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidRedemptionRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+        data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128 &&
+        data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 100 &&
+        data.category is string && data.category in ['SEEDLING', 'ECO_PRODUCT', 'CARBON_OFFSET', 'STORE_DISCOUNT'] &&
+        data.coinsSpent is int && data.coinsSpent >= 1 && data.coinsSpent <= 100000 &&
+        data.voucherCode is string && data.voucherCode.size() >= 4 && data.voucherCode.size() <= 40 &&
+        data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLeaderboardEntry(data, entryId) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId == entryId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.accountType is string && data.accountType in ['GROWER', 'NURSERY'] &&
+        data.location is string && data.location.size() <= 80 &&
+        data.ecoPoints is int && data.ecoPoints >= 0 && data.ecoPoints <= 10000000 &&
+        data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000 &&
+        data.treesPlantedCount is int && data.treesPlantedCount >= 0 && data.treesPlantedCount <= 100000 &&
+        data.visibility is string && data.visibility == 'PUBLIC' &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMarketplaceItem(data) {
+      return data.sellerId is string && isValidId(data.sellerId) &&
+        data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
+        data.sellerLocation is string && data.sellerLocation.size() <= 80 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() >= 3 && data.description.size() <= 500 &&
+        data.category is string && data.category in ['SEEDLING', 'ECO_PRODUCT', 'CARBON_OFFSET', 'STORE_DISCOUNT'] &&
+        data.coinPrice is int && data.coinPrice >= 1 && data.coinPrice <= 100000 &&
+        data.cashPriceLabel is string && data.cashPriceLabel.size() <= 40 &&
+        data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 100000 &&
+        data.status is string && data.status in ['ACTIVE', 'SOLD_OUT'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityEvent(data) {
+      return data.organizerId is string && isValidId(data.organizerId) &&
+        data.organizerName is string && data.organizerName.size() >= 1 && data.organizerName.size() <= 80 &&
+        data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() >= 3 && data.description.size() <= 500 &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 100 &&
+        data.eventDateLabel is string && data.eventDateLabel.size() >= 2 && data.eventDateLabel.size() <= 60 &&
+        data.eventType is string && data.eventType in ['CLEANUP', 'PLANTING_DRIVE', 'WORKSHOP'] &&
+        data.participantUids is list && data.participantUids.size() <= 200 &&
+        (data.participantUids.size() == 0 || data.participantUids[0] is string) &&
+        data.participantCount is int && data.participantCount >= 0 && data.participantCount == data.participantUids.size() &&
+        data.status is string && data.status in ['OPEN', 'COMPLETED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Private User Profile & Subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'accountType', 'ecoPoints', 'ecoCoins', 'currentStreak', 'longestStreak', 'treesPlantedCount', 'wasteActionsCount', 'lastActivityDate', 'badges', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'accountType', 'nurseryName', 'location', 'ecoPoints', 'ecoCoins', 'currentStreak', 'longestStreak', 'treesPlantedCount', 'wasteActionsCount', 'lastActivityDate', 'badges', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'accountType', 'nurseryName', 'location', 'ecoPoints', 'ecoCoins', 'currentStreak', 'longestStreak', 'treesPlantedCount', 'wasteActionsCount', 'lastActivityDate', 'badges', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Planted Trees
+      match /trees/{treeId} {
+        allow get: if isOwner(userId) && isValidId(treeId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(treeId) &&
+          incoming().keys().hasAll(['userId', 'name', 'species', 'locationName', 'stage', 'heightCm', 'healthStatus', 'careCount', 'lastWateredDate', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'species', 'locationName', 'stage', 'heightCm', 'healthStatus', 'careCount', 'lastWateredDate', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidPlantedTree(incoming());
+        allow update: if isOwner(userId) && isValidId(treeId) &&
+          isValidPlantedTree(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'species', 'locationName', 'stage', 'heightCm', 'healthStatus', 'careCount', 'lastWateredDate', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(treeId);
+
+        // 3. Growth Logs Subcollection
+        match /growth_logs/{logId} {
+          allow get: if isOwner(userId) && isValidId(treeId) && isValidId(logId);
+          allow list: if isOwner(userId) && isValidId(treeId);
+          allow create: if isOwner(userId) && isValidId(treeId) && isValidId(logId) &&
+            incoming().keys().hasAll(['userId', 'treeId', 'actionType', 'heightCm', 'note', 'pointsEarned', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'treeId', 'actionType', 'heightCm', 'note', 'pointsEarned', 'createdAt']) &&
+            isValidGrowthLog(incoming(), treeId);
+          allow delete: if isOwner(userId) && isValidId(treeId) && isValidId(logId);
+        }
+      }
+
+      // 4. Eco Activities
+      match /eco_activities/{activityId} {
+        allow get: if isOwner(userId) && isValidId(activityId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(activityId) &&
+          incoming().keys().hasAll(['userId', 'category', 'title', 'description', 'pointsEarned', 'activityDate', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'category', 'title', 'description', 'pointsEarned', 'activityDate', 'createdAt']) &&
+          isValidEcoActivity(incoming());
+        allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+
+      // 5. Eco-Coin Redemptions
+      match /redemptions/{redemptionId} {
+        allow get: if isOwner(userId) && isValidId(redemptionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(redemptionId) &&
+          incoming().keys().hasAll(['userId', 'itemId', 'itemTitle', 'category', 'coinsSpent', 'voucherCode', 'sellerName', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'itemId', 'itemTitle', 'category', 'coinsSpent', 'voucherCode', 'sellerName', 'createdAt']) &&
+          isValidRedemptionRecord(incoming());
+      }
+    }
+
+    // 6. Public Non-PII Leaderboard
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && resource.data.visibility == 'PUBLIC';
+      allow list: if isSignedIn() && resource.data.visibility == 'PUBLIC';
+      allow create: if isOwner(entryId) && isValidId(entryId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'accountType', 'location', 'ecoPoints', 'currentStreak', 'treesPlantedCount', 'visibility', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'accountType', 'location', 'ecoPoints', 'currentStreak', 'treesPlantedCount', 'visibility', 'createdAt', 'updatedAt']) &&
+        isValidLeaderboardEntry(incoming(), entryId);
+      allow update: if isOwner(entryId) && isValidId(entryId) &&
+        isValidLeaderboardEntry(incoming(), entryId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'accountType', 'location', 'ecoPoints', 'currentStreak', 'treesPlantedCount', 'visibility', 'updatedAt']);
+      allow delete: if isOwner(entryId) && isValidId(entryId);
+    }
+
+    // 7. Marketplace & Nursery Listings
+    match /marketplace_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (resource.data.status == 'ACTIVE' || resource.data.sellerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.status == 'ACTIVE' || resource.data.sellerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(itemId) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().keys().hasAll(['sellerId', 'sellerName', 'sellerLocation', 'title', 'description', 'category', 'coinPrice', 'cashPriceLabel', 'stockCount', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['sellerId', 'sellerName', 'sellerLocation', 'title', 'description', 'category', 'coinPrice', 'cashPriceLabel', 'stockCount', 'status', 'createdAt', 'updatedAt']) &&
+        isValidMarketplaceItem(incoming());
+      allow update: if isSignedIn() && isValidId(itemId) &&
+        isValidMarketplaceItem(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Seller edits listing
+          (existing().sellerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['sellerName', 'sellerLocation', 'title', 'description', 'category', 'coinPrice', 'cashPriceLabel', 'stockCount', 'status', 'updatedAt'])) ||
+          // Action 2: Signed-in buyer redeems 1 unit from an ACTIVE listing
+          (existing().status == 'ACTIVE' &&
+            existing().stockCount >= 1 &&
+            incoming().stockCount == existing().stockCount - 1 &&
+            incoming().status == (incoming().stockCount == 0 ? 'SOLD_OUT' : 'ACTIVE') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['stockCount', 'status', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(itemId) && existing().sellerId == request.auth.uid;
+    }
+
+    // 8. Community Environmental Groups & Clean-Up Events
+    match /community_events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (resource.data.status == 'OPEN' || resource.data.organizerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.status == 'OPEN' || resource.data.organizerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(eventId) &&
+        incoming().organizerId == request.auth.uid &&
+        incoming().keys().hasAll(['organizerId', 'organizerName', 'groupName', 'title', 'description', 'location', 'eventDateLabel', 'eventType', 'participantUids', 'participantCount', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['organizerId', 'organizerName', 'groupName', 'title', 'description', 'location', 'eventDateLabel', 'eventType', 'participantUids', 'participantCount', 'status', 'createdAt', 'updatedAt']) &&
+        isValidCommunityEvent(incoming());
+      allow update: if isSignedIn() && isValidId(eventId) &&
+        isValidCommunityEvent(incoming()) &&
+        incoming().organizerId == existing().organizerId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status == 'OPEN' && (
+          // Action 1: Organizer updates event details or completes event
+          (existing().organizerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['organizerName', 'groupName', 'title', 'description', 'location', 'eventDateLabel', 'eventType', 'status', 'updatedAt'])) ||
+          // Action 2: Signed-in member joins event
+          (!(request.auth.uid in existing().participantUids) &&
+            request.auth.uid in incoming().participantUids &&
+            incoming().participantUids.hasAll(existing().participantUids) &&
+            incoming().participantCount == existing().participantCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'participantCount', 'updatedAt'])) ||
+          // Action 3: Signed-in member leaves event
+          ((request.auth.uid in existing().participantUids) &&
+            !(request.auth.uid in incoming().participantUids) &&
+            existing().participantUids.hasAll(incoming().participantUids) &&
+            incoming().participantCount == existing().participantCount - 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'participantCount', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(eventId) && existing().organizerId == request.auth.uid;
+    }
+  }
+}

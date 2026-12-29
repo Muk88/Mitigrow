@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated grower or nursery account profile, streak tracking, eco-points, redeemable eco-coins, and unlocked badges.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID" },
+        "displayName": { "type": "string", "description": "User display name (1-60 chars)" },
+        "accountType": { "type": "string", "enum": ["GROWER", "NURSERY"], "description": "Individual grower or verified nursery/farm account" },
+        "nurseryName": { "type": "string", "description": "Optional nursery or farm name (0-80 chars)" },
+        "location": { "type": "string", "description": "City, county, or region (0-80 chars)" },
+        "ecoPoints": { "type": "integer", "description": "Cumulative eco-points earned from actions" },
+        "ecoCoins": { "type": "integer", "description": "Redeemable eco-coins for sustainable discounts and seedlings" },
+        "currentStreak": { "type": "integer", "description": "Consecutive days of eco activity" },
+        "longestStreak": { "type": "integer", "description": "Longest achieved daily streak" },
+        "treesPlantedCount": { "type": "integer", "description": "Total trees currently tracked by user" },
+        "wasteActionsCount": { "type": "integer", "description": "Total waste management and recycling actions logged" },
+        "lastActivityDate": { "type": "string", "description": "ISO date YYYY-MM-DD of last streak activity" },
+        "badges": { "type": "array", "description": "Unlocked achievement badge IDs (max 20)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "accountType", "ecoPoints", "ecoCoins", "currentStreak", "longestStreak", "treesPlantedCount", "wasteActionsCount", "lastActivityDate", "badges", "createdAt", "updatedAt"]
+    },
+    "PlantedTree": {
+      "title": "PlantedTree",
+      "description": "A named tree planted and actively grown by a user with ongoing stage, height, health status, and care count.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "name": { "type": "string", "description": "Custom tree name chosen by grower (1-60 chars)" },
+        "species": { "type": "string", "description": "Tree species (1-80 chars)" },
+        "locationName": { "type": "string", "description": "Planting site name (0-80 chars)" },
+        "stage": { "type": "string", "enum": ["SEEDLING", "SAPLING", "YOUNG_TREE", "MATURE"], "description": "Current growth stage" },
+        "heightCm": { "type": "integer", "description": "Recorded height in centimeters (1-5000)" },
+        "healthStatus": { "type": "string", "enum": ["THRIVING", "NEEDS_WATER", "NEEDS_CARE"], "description": "Current observed vitality" },
+        "careCount": { "type": "integer", "description": "Total growth and care check-ins completed" },
+        "lastWateredDate": { "type": "string", "description": "ISO date YYYY-MM-DD of most recent care" },
+        "notes": { "type": "string", "description": "Optional soil or growing notes (0-400 chars)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "name", "species", "locationName", "stage", "heightCm", "healthStatus", "careCount", "lastWateredDate", "createdAt", "updatedAt"]
+    },
+    "GrowthLog": {
+      "title": "GrowthLog",
+      "description": "Historical growth and care log entry attached to a planted tree.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "treeId": { "type": "string", "description": "Parent planted tree document ID" },
+        "actionType": { "type": "string", "enum": ["WATERING", "MEASUREMENT", "MULCHING", "HEALTH_CHECK", "MILESTONE"], "description": "Type of growth check-in" },
+        "heightCm": { "type": "integer", "description": "Height at check-in in cm (0-5000)" },
+        "note": { "type": "string", "description": "Care or observation note (0-300 chars)" },
+        "pointsEarned": { "type": "integer", "description": "Eco-points awarded for this log (0-500)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "treeId", "actionType", "heightCm", "note", "pointsEarned", "createdAt"]
+    },
+    "EcoActivity": {
+      "title": "EcoActivity",
+      "description": "Logged daily eco-friendly habit (tree care, waste sorting, composting, recycling, or community clean-up).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "category": { "type": "string", "enum": ["TREE_CARE", "WASTE_SORTING", "COMPOSTING", "RECYCLING", "CLEANUP", "PLANTING"], "description": "Eco activity category" },
+        "title": { "type": "string", "description": "Activity summary (1-100 chars)" },
+        "description": { "type": "string", "description": "Details of the eco action (0-300 chars)" },
+        "pointsEarned": { "type": "integer", "description": "Eco-points earned (1-500)" },
+        "activityDate": { "type": "string", "description": "ISO date YYYY-MM-DD" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "category", "title", "description", "pointsEarned", "activityDate", "createdAt"]
+    },
+    "RedemptionRecord": {
+      "title": "RedemptionRecord",
+      "description": "Eco-Coin redemption receipt and discount/offset voucher code.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Buyer Firebase Auth UID" },
+        "itemId": { "type": "string", "description": "Marketplace item ID" },
+        "itemTitle": { "type": "string", "description": "Redeemed item or discount name" },
+        "category": { "type": "string", "enum": ["SEEDLING", "ECO_PRODUCT", "CARBON_OFFSET", "STORE_DISCOUNT"], "description": "Listing category" },
+        "coinsSpent": { "type": "integer", "description": "Eco-Coins redeemed (>= 1)" },
+        "voucherCode": { "type": "string", "description": "Generated redemption voucher code" },
+        "sellerName": { "type": "string", "description": "Nursery or partner store name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "itemId", "itemTitle", "category", "coinsSpent", "voucherCode", "sellerName", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII eco leaderboard standing for friendly community competition.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID matching doc ID" },
+        "displayName": { "type": "string", "description": "Public grower/nursery display name" },
+        "accountType": { "type": "string", "enum": ["GROWER", "NURSERY"], "description": "Account badge type" },
+        "location": { "type": "string", "description": "Region label (0-80 chars)" },
+        "ecoPoints": { "type": "integer", "description": "Total eco points" },
+        "currentStreak": { "type": "integer", "description": "Current daily streak" },
+        "treesPlantedCount": { "type": "integer", "description": "Total trees actively grown" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"], "description": "Explicit public visibility flag" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "accountType", "location", "ecoPoints", "currentStreak", "treesPlantedCount", "visibility", "createdAt", "updatedAt"]
+    },
+    "MarketplaceItem": {
+      "title": "MarketplaceItem",
+      "description": "Seedling nursery listing, eco-friendly product, carbon offset certificate, or sustainable store discount.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "description": "Seller or nursery Firebase Auth UID" },
+        "sellerName": { "type": "string", "description": "Nursery, farm, or store name (1-80 chars)" },
+        "sellerLocation": { "type": "string", "description": "Pickup or farm region (0-80 chars)" },
+        "title": { "type": "string", "description": "Product or seedling name (3-100 chars)" },
+        "description": { "type": "string", "description": "Details and care or impact notes (3-500 chars)" },
+        "category": { "type": "string", "enum": ["SEEDLING", "ECO_PRODUCT", "CARBON_OFFSET", "STORE_DISCOUNT"], "description": "Marketplace category" },
+        "coinPrice": { "type": "integer", "description": "Redeemable Eco-Coins cost (1-100000)" },
+        "cashPriceLabel": { "type": "string", "description": "Optional retail reference label (0-40 chars)" },
+        "stockCount": { "type": "integer", "description": "Available quantity (0-100000)" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SOLD_OUT"], "description": "Listing availability status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["sellerId", "sellerName", "sellerLocation", "title", "description", "category", "coinPrice", "cashPriceLabel", "stockCount", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityEvent": {
+      "title": "CommunityEvent",
+      "description": "Local environmental group clean-up event, tree planting drive, or composting workshop.",
+      "type": "object",
+      "properties": {
+        "organizerId": { "type": "string", "description": "Organizer Firebase Auth UID" },
+        "organizerName": { "type": "string", "description": "Organizer display name (1-80 chars)" },
+        "groupName": { "type": "string", "description": "Local environmental group name (1-80 chars)" },
+        "title": { "type": "string", "description": "Event title (3-100 chars)" },
+        "description": { "type": "string", "description": "Event agenda and what to bring (3-500 chars)" },
+        "location": { "type": "string", "description": "Meeting point or neighborhood (2-100 chars)" },
+        "eventDateLabel": { "type": "string", "description": "Readable date & time label (2-60 chars)" },
+        "eventType": { "type": "string", "enum": ["CLEANUP", "PLANTING_DRIVE", "WORKSHOP"], "description": "Community event type" },
+        "participantUids": { "type": "array", "description": "UIDs of joined members (max 200)" },
+        "participantCount": { "type": "integer", "description": "Current number of joined participants" },
+        "status": { "type": "string", "enum": ["OPEN", "COMPLETED"], "description": "Event status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["organizerId", "organizerName", "groupName", "title", "description", "location", "eventDateLabel", "eventType", "participantUids", "participantCount", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user eco profile, streak state, points, and Eco-Coins wallet"
+    },
+    "/users/{userId}/trees/{treeId}": {
+      "schema": { "$ref": "#/entities/PlantedTree" },
+      "description": "Named trees planted and actively grown by the user"
+    },
+    "/users/{userId}/trees/{treeId}/growth_logs/{logId}": {
+      "schema": { "$ref": "#/entities/GrowthLog" },
+      "description": "Growth check-in journal entries for each named tree"
+    },
+    "/users/{userId}/eco_activities/{activityId}": {
+      "schema": { "$ref": "#/entities/EcoActivity" },
+      "description": "Daily eco-friendly activities including waste management, recycling, and tree care"
+    },
+    "/users/{userId}/redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/RedemptionRecord" },
+      "description": "Redeemed Eco-Coin store discounts, seedlings, and carbon offset certificates"
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII leaderboard standings for friendly eco competition"
+    },
+    "/marketplace_items/{itemId}": {
+      "schema": { "$ref": "#/entities/MarketplaceItem" },
+      "description": "Eco-friendly products, seedlings from nursery accounts, carbon offset certificates, and discounts"
+    },
+    "/community_events/{eventId}": {
+      "schema": { "$ref": "#/entities/CommunityEvent" },
+      "description": "Local environmental group clean-up drives and planting events"
+    }
+  }
+}
